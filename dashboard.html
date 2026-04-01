@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ScalpBot Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #080c10;
+    --panel: #0d1117;
+    --border: #1a2535;
+    --green: #00ff88;
+    --red: #ff3b5c;
+    --yellow: #ffd600;
+    --blue: #00c8ff;
+    --dim: #3a4a5c;
+    --text: #c8d8e8;
+    --muted: #506070;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    font-family: 'Share Tech Mono', monospace;
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid scan lines overlay */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,255,136,0.012) 2px, rgba(0,255,136,0.012) 4px);
+    pointer-events: none; z-index: 9999;
+  }
+
+  /* Header */
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 24px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+  }
+  .logo {
+    font-family: 'Orbitron', sans-serif;
+    font-weight: 900; font-size: 20px;
+    color: var(--green);
+    letter-spacing: 3px;
+    text-shadow: 0 0 18px rgba(0,255,136,0.5);
+  }
+  .logo span { color: var(--blue); }
+  .status-bar { display: flex; gap: 20px; align-items: center; font-size: 12px; color: var(--muted); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+  .dot.green { background: var(--green); box-shadow: 0 0 8px var(--green); animation: pulse 1.5s infinite; }
+  .dot.red { background: var(--red); }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+  /* Main layout */
+  main { padding: 20px 24px; display: grid; grid-template-columns: 1fr 1fr 1fr; grid-template-rows: auto auto auto; gap: 16px; }
+
+  /* Panels */
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 16px;
+    position: relative;
+    overflow: hidden;
+  }
+  .panel::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, transparent, var(--green), transparent);
+    opacity: 0.5;
+  }
+  .panel.red-accent::before { background: linear-gradient(90deg, transparent, var(--red), transparent); }
+  .panel.blue-accent::before { background: linear-gradient(90deg, transparent, var(--blue), transparent); }
+  .panel.yellow-accent::before { background: linear-gradient(90deg, transparent, var(--yellow), transparent); }
+
+  .panel-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 10px; font-weight: 700;
+    color: var(--muted);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 14px;
+  }
+
+  /* Config panel */
+  .config-panel { grid-column: 1; grid-row: 1 / 3; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 5px; letter-spacing: 1px; }
+  .field input {
+    width: 100%; background: var(--bg); border: 1px solid var(--border);
+    color: var(--text); font-family: 'Share Tech Mono', monospace;
+    font-size: 13px; padding: 8px 10px; border-radius: 3px;
+    transition: border-color .2s;
+  }
+  .field input:focus { outline: none; border-color: var(--green); }
+  .field input[type=password] { letter-spacing: 3px; }
+
+  .toggle-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .toggle-label { font-size: 11px; color: var(--muted); letter-spacing: 1px; }
+  .toggle {
+    width: 44px; height: 22px; background: var(--bg); border: 1px solid var(--dim);
+    border-radius: 11px; position: relative; cursor: pointer; transition: .3s;
+  }
+  .toggle.on { background: rgba(0,255,136,0.15); border-color: var(--green); }
+  .toggle::after {
+    content: ''; position: absolute; top: 3px; left: 3px;
+    width: 14px; height: 14px; border-radius: 50%;
+    background: var(--dim); transition: .3s;
+  }
+  .toggle.on::after { left: 25px; background: var(--green); box-shadow: 0 0 8px var(--green); }
+
+  /* Stats row */
+  .stats-panel { grid-column: 2 / 4; grid-row: 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .stat-box {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 4px; padding: 14px 16px; position: relative; overflow: hidden;
+  }
+  .stat-box::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: var(--green); opacity: 0.4;
+  }
+  .stat-box.loss::before { background: var(--red); }
+  .stat-box.neutral::before { background: var(--blue); }
+  .stat-box.warn::before { background: var(--yellow); }
+  .stat-label { font-size: 10px; color: var(--muted); letter-spacing: 1.5px; text-transform: uppercase; margin-bottom: 8px; }
+  .stat-val { font-family: 'Orbitron', sans-serif; font-size: 22px; font-weight: 700; color: var(--green); }
+  .stat-val.red { color: var(--red); }
+  .stat-val.blue { color: var(--blue); }
+  .stat-val.yellow { color: var(--yellow); }
+  .stat-sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+  /* Scanner */
+  .scanner-panel { grid-column: 2; grid-row: 2; }
+  .pair-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 7px 0; border-bottom: 1px solid rgba(26,37,53,0.7);
+    font-size: 12px;
+  }
+  .pair-row:last-child { border-bottom: none; }
+  .pair-name { color: var(--text); font-weight: bold; }
+  .score-bar-wrap { flex: 1; margin: 0 12px; }
+  .score-bar { height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+  .score-fill { height: 100%; border-radius: 2px; transition: width 1s ease; }
+  .score-num { font-size: 11px; min-width: 50px; text-align: right; }
+
+  /* Position panel */
+  .position-panel { grid-column: 3; grid-row: 2; }
+  .pos-empty { color: var(--muted); font-size: 12px; text-align: center; padding: 20px 0; }
+  .pos-detail { font-size: 12px; }
+  .pos-row { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid var(--border); }
+  .pos-row:last-child { border-bottom: none; }
+  .pos-key { color: var(--muted); }
+  .pos-val { color: var(--text); }
+  .pos-val.green { color: var(--green); }
+  .pos-val.red { color: var(--red); }
+
+  /* Log panel */
+  .log-panel { grid-column: 1 / 4; grid-row: 3; }
+  .log-box {
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 3px; height: 200px; overflow-y: auto;
+    padding: 10px 12px; font-size: 12px; line-height: 1.7;
+  }
+  .log-box::-webkit-scrollbar { width: 4px; }
+  .log-box::-webkit-scrollbar-track { background: var(--bg); }
+  .log-box::-webkit-scrollbar-thumb { background: var(--dim); border-radius: 2px; }
+  .log-line { display: flex; gap: 10px; }
+  .log-time { color: var(--dim); min-width: 65px; }
+  .log-msg { color: var(--text); }
+  .log-msg.green { color: var(--green); }
+  .log-msg.red { color: var(--red); }
+  .log-msg.yellow { color: var(--yellow); }
+  .log-msg.blue { color: var(--blue); }
+  .log-msg.muted { color: var(--muted); }
+
+  /* Controls */
+  .controls { display: flex; gap: 10px; margin-top: 16px; }
+  .btn {
+    flex: 1; padding: 12px; border: none; border-radius: 3px;
+    font-family: 'Orbitron', sans-serif; font-size: 11px; font-weight: 700;
+    letter-spacing: 2px; cursor: pointer; transition: all .2s; text-transform: uppercase;
+  }
+  .btn-start {
+    background: rgba(0,255,136,0.1); color: var(--green);
+    border: 1px solid var(--green);
+  }
+  .btn-start:hover { background: rgba(0,255,136,0.2); box-shadow: 0 0 16px rgba(0,255,136,0.3); }
+  .btn-start:disabled { opacity: 0.3; cursor: not-allowed; }
+  .btn-stop {
+    background: rgba(255,59,92,0.1); color: var(--red);
+    border: 1px solid var(--red);
+  }
+  .btn-stop:hover { background: rgba(255,59,92,0.2); box-shadow: 0 0 16px rgba(255,59,92,0.3); }
+  .btn-stop:disabled { opacity: 0.3; cursor: not-allowed; }
+
+  /* Blinking cursor */
+  .cursor::after { content: '█'; animation: blink .7s step-end infinite; color: var(--green); }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+  /* Pair checkboxes */
+  .pair-checks { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  .pair-check { display: none; }
+  .pair-check-label {
+    padding: 4px 10px; border: 1px solid var(--dim); border-radius: 2px;
+    font-size: 11px; color: var(--muted); cursor: pointer; transition: .2s;
+  }
+  .pair-check:checked + .pair-check-label {
+    border-color: var(--green); color: var(--green);
+    background: rgba(0,255,136,0.08);
+  }
+
+  .divider { height: 1px; background: var(--border); margin: 14px 0; }
+
+  @media (max-width: 768px) {
+    main { grid-template-columns: 1fr; }
+    .stats-panel { grid-column: 1; grid-row: 2; grid-template-columns: repeat(2,1fr); }
+    .scanner-panel, .position-panel, .log-panel { grid-column: 1; }
+    .config-panel { grid-row: 1; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">SCALP<span>BOT</span></div>
+  <div class="status-bar">
+    <span id="hdr-status"><span class="dot red" id="dot"></span><span id="status-txt">OFFLINE</span></span>
+    <span id="hdr-clock">--:--:--</span>
+    <span id="hdr-mode" style="color:var(--yellow)">DRY RUN</span>
+  </div>
+</header>
+
+<main>
+
+  <!-- CONFIG PANEL -->
+  <div class="panel config-panel">
+    <div class="panel-title">⚙ Konfigurasi</div>
+
+    <div class="field">
+      <label>TOKO API KEY</label>
+      <input type="password" id="cfg-apikey" placeholder="isi_api_key_tokocrypto_kamu" autocomplete="off">
+    </div>
+    <div class="field">
+      <label>TOKO SECRET</label>
+      <input type="password" id="cfg-secret" placeholder="isi_secret_key_tokocrypto_kamu" autocomplete="off">
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="field">
+      <label>MODAL PER TRADE (USDT)</label>
+      <input type="number" id="cfg-modal" value="50" min="1">
+    </div>
+    <div class="field">
+      <label>MIN SCORE (0-100)</label>
+      <input type="number" id="cfg-minscore" value="70" min="1" max="100">
+    </div>
+    <div class="field">
+      <label>TAKE PROFIT (%)</label>
+      <input type="number" id="cfg-tp" value="0.3" step="0.1" min="0.1">
+    </div>
+    <div class="field">
+      <label>STOP LOSS (%)</label>
+      <input type="number" id="cfg-sl" value="1.5" step="0.1" min="0.1">
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="toggle-row">
+      <span class="toggle-label">DRY RUN (simulasi)</span>
+      <div class="toggle on" id="toggle-dry" onclick="toggleDry()"></div>
+    </div>
+
+    <div class="panel-title" style="margin-top:10px">PAIRS</div>
+    <div class="pair-checks">
+      <input type="checkbox" class="pair-check" id="p-btc" value="BTCUSDT" checked>
+      <label class="pair-check-label" for="p-btc">BTC</label>
+      <input type="checkbox" class="pair-check" id="p-eth" value="ETHUSDT" checked>
+      <label class="pair-check-label" for="p-eth">ETH</label>
+      <input type="checkbox" class="pair-check" id="p-sol" value="SOLUSDT" checked>
+      <label class="pair-check-label" for="p-sol">SOL</label>
+      <input type="checkbox" class="pair-check" id="p-bnb" value="BNBUSDT" checked>
+      <label class="pair-check-label" for="p-bnb">BNB</label>
+      <input type="checkbox" class="pair-check" id="p-xrp" value="XRPUSDT" checked>
+      <label class="pair-check-label" for="p-xrp">XRP</label>
+    </div>
+
+    <div class="divider"></div>
+
+    <div style="display:flex;gap:8px;margin-bottom:10px">
+      <button class="btn btn-start" id="btn-conntest" onclick="testConnection()" style="flex:1;padding:9px;font-size:10px">🔌 Test Koneksi</button>
+      <button class="btn" id="btn-bal" onclick="checkBalance()" style="flex:1;padding:9px;font-size:10px;background:rgba(0,200,255,0.08);color:var(--blue);border:1px solid var(--blue)">💰 Cek Saldo</button>
+    </div>
+    <div id="conn-result" style="font-size:11px;margin-bottom:8px;min-height:16px"></div>
+
+    <div class="controls">
+      <button class="btn btn-start" id="btn-start" onclick="startBot()">▶ START</button>
+      <button class="btn btn-stop" id="btn-stop" onclick="stopBot()" disabled>■ STOP</button>
+    </div>
+  </div>
+
+  <!-- STATS -->
+  <div class="stats-panel">
+    <div class="stat-box neutral">
+      <div class="stat-label">Saldo USDT</div>
+      <div class="stat-val blue" id="stat-balance">—</div>
+      <div class="stat-sub">klik Cek Saldo</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Total Trade</div>
+      <div class="stat-val blue" id="stat-total">0</div>
+      <div class="stat-sub">sesi ini</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Win Rate</div>
+      <div class="stat-val" id="stat-wr">0%</div>
+      <div class="stat-sub" id="stat-wl">W:0 L:0</div>
+    </div>
+    <div class="stat-box loss">
+      <div class="stat-label">Total PnL</div>
+      <div class="stat-val" id="stat-pnl">$0.00</div>
+      <div class="stat-sub" id="stat-pnl-sub">USDT</div>
+    </div>
+    <div class="stat-box neutral">
+      <div class="stat-label">Cycles</div>
+      <div class="stat-val blue" id="stat-cycle">0</div>
+      <div class="stat-sub" id="stat-uptime">uptime: 0s</div>
+    </div>
+  </div>
+
+  <!-- SCANNER -->
+  <div class="panel scanner-panel blue-accent">
+    <div class="panel-title">📡 Scanner Pair</div>
+    <div id="scanner-rows">
+      <div class="pos-empty">Bot belum berjalan...</div>
+    </div>
+  </div>
+
+  <!-- POSITION -->
+  <div class="panel position-panel yellow-accent">
+    <div class="panel-title">📍 Posisi Aktif</div>
+    <div id="position-box">
+      <div class="pos-empty">Tidak ada posisi terbuka</div>
+    </div>
+  </div>
+
+  <!-- LOG -->
+  <div class="panel log-panel">
+    <div class="panel-title">📋 Log Terminal <span class="cursor" id="log-cursor" style="display:none"></span></div>
+    <div class="log-box" id="log-box">
+      <div class="log-line"><span class="log-time">--:--:--</span><span class="log-msg muted">ScalpBot Dashboard siap. Isi konfigurasi dan tekan START.</span></div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+// ── State ──────────────────────────────────
+let running = false;
+let dryRun = true;
+let scanLoop = null;
+let uptimeInterval = null;
+let startTime = null;
+let wins = 0, losses = 0, totalPnl = 0, cycles = 0;
+let position = null;
+let monitorInterval = null;
+
+// Config loaded from inputs
+function getCfg() {
+  return {
+    apiKey:   document.getElementById('cfg-apikey').value.trim(),
+    secret:   document.getElementById('cfg-secret').value.trim(),
+    modal:    parseFloat(document.getElementById('cfg-modal').value) || 50,
+    minScore: parseInt(document.getElementById('cfg-minscore').value) || 70,
+    tp:       parseFloat(document.getElementById('cfg-tp').value) / 100 || 0.003,
+    sl:       parseFloat(document.getElementById('cfg-sl').value) / 100 || 0.015,
+    dryRun,
+    pairs: [...document.querySelectorAll('.pair-check:checked')].map(e => e.value),
+  };
+}
+
+function toggleDry() {
+  if (running) return;
+  dryRun = !dryRun;
+  document.getElementById('toggle-dry').classList.toggle('on', dryRun);
+  document.getElementById('hdr-mode').textContent = dryRun ? 'DRY RUN' : 'LIVE';
+  document.getElementById('hdr-mode').style.color = dryRun ? 'var(--yellow)' : 'var(--red)';
+}
+
+// ── Clock ──────────────────────────────────
+setInterval(() => {
+  document.getElementById('hdr-clock').textContent = new Date().toTimeString().slice(0,8);
+}, 1000);
+
+// ── Log ───────────────────────────────────
+function addLog(msg, cls='') {
+  const box = document.getElementById('log-box');
+  const t = new Date().toTimeString().slice(0,8);
+  const div = document.createElement('div');
+  div.className = 'log-line';
+  div.innerHTML = `<span class="log-time">${t}</span><span class="log-msg ${cls}">${msg}</span>`;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+  // Keep max 200 lines
+  while (box.children.length > 200) box.removeChild(box.firstChild);
+}
+
+// ══════════════════════════════════════════
+// API CONFIG — Tokocrypto (Binance-compatible)
+// ══════════════════════════════════════════
+const API_BASE = 'https://api.tokocrypto.com'; // Tokocrypto endpoint
+
+// ── Public fetch (klines, price, time) ────
+async function apiFetch(path) {
+  const url = API_BASE + path;
+  const r = await fetch(url, { signal: AbortSignal.timeout(10000) });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}
+
+// ── Klines & Price ────────────────────────
+async function fetchKlines(symbol, interval='1m', limit=60) {
+  const data = await apiFetch(`/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`);
+  return data.map(c => ({
+    open: parseFloat(c[1]), high: parseFloat(c[2]),
+    low: parseFloat(c[3]), close: parseFloat(c[4]), vol: parseFloat(c[5])
+  }));
+}
+
+async function fetchPrice(symbol) {
+  const d = await apiFetch(`/api/v3/ticker/price?symbol=${symbol}`);
+  return parseFloat(d.price);
+}
+
+// ── HMAC-SHA256 sign ──────────────────────
+async function hmacSign(secret, message) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', enc.encode(secret), {name:'HMAC',hash:'SHA-256'}, false, ['sign']);
+  const sig = await crypto.subtle.sign('HMAC', key, enc.encode(message));
+  return Array.from(new Uint8Array(sig)).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+
+// ── Signed request (saldo & order) ────────
+async function signedRequest(method, path, params, cfg) {
+  params.timestamp = Date.now();
+  const query = Object.entries(params).map(([k,v])=>`${k}=${encodeURIComponent(v)}`).join('&');
+  const sig = await hmacSign(cfg.secret, query);
+  const fullQuery = query + '&signature=' + sig;
+  const url = API_BASE + path + '?' + fullQuery;
+
+  const r = await fetch(url, {
+    method,
+    headers: {
+      'X-MBX-APIKEY': cfg.apiKey,
+      'Content-Type': 'application/x-www-form-urlencoded'
+    },
+    signal: AbortSignal.timeout(10000)
+  });
+  const json = await r.json();
+  if (json.code && json.code < 0) throw new Error(`[${json.code}] ${json.msg}`);
+  return json;
+}
+
+// ── Place order ───────────────────────────
+async function placeOrder(side, symbol, qty, cfg) {
+  if (cfg.dryRun) {
+    addLog(`[DRY RUN] ${side} ${qty} ${symbol}`, 'yellow');
+    return { status: 'SIMULATED' };
+  }
+  return signedRequest('POST', '/api/v3/order', {
+    symbol, side, type: 'MARKET', quantity: qty
+  }, cfg);
+}
+
+// ── Cek saldo USDT ────────────────────────
+async function getBalance(cfg) {
+  const d = await signedRequest('GET', '/api/v3/account', {}, cfg);
+  const bal = (d.balances||[]).find(b => b.asset === 'USDT');
+  return bal ? parseFloat(bal.free) : 0;
+}
+
+// ── Test koneksi ──────────────────────────
+async function testConnection() {
+  const btn = document.getElementById('btn-conntest');
+  const box = document.getElementById('conn-result');
+  btn.disabled = true; btn.textContent = 'Testing...';
+  box.textContent = '';
+  try {
+    const t0 = Date.now();
+    await apiFetch('/api/v3/time');
+    const ms = Date.now() - t0;
+    box.innerHTML = `<span style="color:var(--green)">✅ Tokocrypto OK — ping ${ms}ms</span>`;
+    addLog(`✅ Koneksi Tokocrypto OK (${ms}ms)`, 'green');
+  } catch(e) {
+    box.innerHTML = `<span style="color:var(--red)">❌ Gagal: ${e.message}</span>`;
+    addLog(`❌ Koneksi gagal: ${e.message}`, 'red');
+    addLog('⚠ Pastikan internet aktif. Buka di Chrome, bukan download viewer.', 'yellow');
+  }
+  btn.disabled = false; btn.textContent = '🔌 Test Koneksi';
+}
+
+// ── Cek saldo UI ──────────────────────────
+async function checkBalance() {
+  const cfg = getCfg();
+  if (!cfg.apiKey || !cfg.secret) { addLog('❌ Isi API Key & Secret dulu!', 'red'); return; }
+  const btn = document.getElementById('btn-bal');
+  btn.disabled = true; btn.textContent = 'Loading...';
+  try {
+    const bal = await getBalance(cfg);
+    document.getElementById('stat-balance').textContent = `$${bal.toFixed(2)}`;
+    addLog(`💰 Saldo USDT: $${bal.toFixed(2)}`, 'blue');
+  } catch(e) {
+    addLog(`❌ Gagal cek saldo: ${e.message}`, 'red');
+    if (e.message.includes('-2014') || e.message.includes('-1100')) {
+      addLog('⚠ API Key salah atau format tidak valid', 'yellow');
+    } else if (e.message.includes('-1021')) {
+      addLog('⚠ Timestamp error — sync waktu HP kamu', 'yellow');
+    } else {
+      addLog('⚠ Cek: API Key, Secret, dan izin "Enable Reading" sudah aktif', 'yellow');
+    }
+  }
+  btn.disabled = false; btn.textContent = '💰 Cek Saldo';
+}
+
+// ── Technical Analysis ─────────────────────
+function calcRSI(closes, period=14) {
+  if (closes.length < period + 1) return 50;
+  let gains = 0, losses = 0;
+  for (let i = closes.length - period; i < closes.length; i++) {
+    const d = closes[i] - closes[i-1];
+    if (d > 0) gains += d; else losses -= d;
+  }
+  const ag = gains / period, al = losses / period;
+  if (al === 0) return 100;
+  return +(100 - 100 / (1 + ag / al)).toFixed(2);
+}
+
+function calcEMA(closes, period) {
+  if (closes.length < period) return closes.at(-1) || 0;
+  const k = 2 / (period + 1);
+  let e = closes.slice(0, period).reduce((a,b)=>a+b,0) / period;
+  for (let i = period; i < closes.length; i++) e = closes[i] * k + e * (1 - k);
+  return e;
+}
+
+function calcScore(klines) {
+  if (klines.length < 30) return { score: 0, info: {} };
+  const closes = klines.map(k => k.close);
+  const vols   = klines.map(k => k.vol);
+
+  const rsi  = calcRSI(closes);
+  const ema8 = calcEMA(closes, 8);
+  const ema21= calcEMA(closes, 21);
+  const fast = calcEMA(closes, 12);
+  const slow = calcEMA(closes, 26);
+  const macdCur = fast - slow;
+  const fastP= calcEMA(closes.slice(0,-1), 12);
+  const slowP= calcEMA(closes.slice(0,-1), 26);
+  const macdPrev = fastP - slowP;
+
+  const sl20  = closes.slice(-20);
+  const mid   = sl20.reduce((a,b)=>a+b,0)/20;
+  const std   = Math.sqrt(sl20.reduce((a,b)=>a+(b-mid)**2,0)/20);
+  const upper = mid + 2*std, lower = mid - 2*std;
+  const bbPos = std > 0 ? (closes.at(-1)-lower)/(upper-lower) : 0.5;
+
+  const vma  = vols.slice(-21,-1).reduce((a,b)=>a+b,0)/20;
+  const volR = vma > 0 ? vols.at(-1)/vma : 1;
+
+  let pts = 0, info = {};
+
+  if (rsi < 30)       { pts += 25; info.RSI = `${rsi} OVERSOLD ✓✓`; }
+  else if (rsi < 45)  { pts += 15; info.RSI = `${rsi} Low ✓`; }
+  else if (rsi < 60)  { pts +=  8; info.RSI = `${rsi} OK`; }
+  else                {            info.RSI = `${rsi} High ✗`; }
+
+  if (ema8 > ema21)   { pts += 20; info.EMA = '8>21 Bullish ✓'; }
+  else                {            info.EMA = '8<21 Bearish ✗'; }
+
+  if (macdPrev < 0 && macdCur > 0) { pts += 25; info.MACD = 'Bullish Cross ✓✓'; }
+  else if (macdCur > 0)            { pts += 12; info.MACD = 'Positif ✓'; }
+  else                             {            info.MACD = 'Negatif ✗'; }
+
+  if (bbPos < 0.2)    { pts += 15; info.BB = `${(bbPos*100).toFixed(0)}% Lower ✓`; }
+  else if (bbPos<0.4) { pts +=  8; info.BB = `${(bbPos*100).toFixed(0)}% OK`; }
+  else                {            info.BB = `${(bbPos*100).toFixed(0)}% ✗`; }
+
+  if (volR > 1.5)     { pts += 15; info.Vol = `${volR.toFixed(2)}x HIGH ✓`; }
+  else if (volR>1.2)  { pts +=  8; info.Vol = `${volR.toFixed(2)}x OK`; }
+  else                {            info.Vol = `${volR.toFixed(2)}x Low`; }
+
+  return { score: Math.min(100, pts), info };
+}
+
+// ── Scanner UI update ─────────────────────
+function updateScanner(results) {
+  const box = document.getElementById('scanner-rows');
+  box.innerHTML = '';
+  results.sort((a,b) => b.score - a.score).forEach(r => {
+    const pct = r.score;
+    const col = pct >= 70 ? 'var(--green)' : pct >= 40 ? 'var(--yellow)' : 'var(--red)';
+    const div = document.createElement('div');
+    div.className = 'pair-row';
+    div.innerHTML = `
+      <span class="pair-name">${r.sym}</span>
+      <div class="score-bar-wrap">
+        <div class="score-bar">
+          <div class="score-fill" style="width:${pct}%;background:${col}"></div>
+        </div>
+      </div>
+      <span class="score-num" style="color:${col}">${pct}/100</span>
+    `;
+    box.appendChild(div);
+  });
+}
+
+// ── Position UI ───────────────────────────
+function updatePositionUI() {
+  const box = document.getElementById('position-box');
+  if (!position) {
+    box.innerHTML = '<div class="pos-empty">Tidak ada posisi terbuka</div>';
+    return;
+  }
+  const p = position;
+  const price = p.currentPrice || p.entry;
+  const pnl = ((price - p.entry) * p.qty).toFixed(4);
+  const pct = ((price - p.entry) / p.entry * 100).toFixed(3);
+  const pnlColor = parseFloat(pnl) >= 0 ? 'green' : 'red';
+  box.innerHTML = `
+    <div class="pos-detail">
+      <div class="pos-row"><span class="pos-key">Symbol</span><span class="pos-val" style="color:var(--blue)">${p.symbol}</span></div>
+      <div class="pos-row"><span class="pos-key">Entry</span><span class="pos-val">$${p.entry.toLocaleString(undefined,{maximumFractionDigits:4})}</span></div>
+      <div class="pos-row"><span class="pos-key">Harga Kini</span><span class="pos-val">$${price.toLocaleString(undefined,{maximumFractionDigits:4})}</span></div>
+      <div class="pos-row"><span class="pos-key">Qty</span><span class="pos-val">${p.qty}</span></div>
+      <div class="pos-row"><span class="pos-key">TP</span><span class="pos-val green">$${p.tp.toLocaleString(undefined,{maximumFractionDigits:4})}</span></div>
+      <div class="pos-row"><span class="pos-key">SL</span><span class="pos-val red">$${p.sl.toLocaleString(undefined,{maximumFractionDigits:4})}</span></div>
+      <div class="pos-row"><span class="pos-key">PnL</span><span class="pos-val ${pnlColor}">${parseFloat(pnl)>=0?'+':''}$${pnl} (${parseFloat(pct)>=0?'+':''}${pct}%)</span></div>
+    </div>
+  `;
+}
+
+// ── Stats UI ──────────────────────────────
+function updateStats() {
+  const total = wins + losses;
+  const wr = total ? Math.round(wins/total*100) : 0;
+  document.getElementById('stat-total').textContent = total;
+  document.getElementById('stat-wr').textContent = wr + '%';
+  document.getElementById('stat-wr').className = 'stat-val' + (wr >= 50 ? '' : ' red');
+  document.getElementById('stat-wl').textContent = `W:${wins} L:${losses}`;
+  document.getElementById('stat-pnl').textContent = (totalPnl >= 0 ? '+' : '') + '$' + totalPnl.toFixed(4);
+  document.getElementById('stat-pnl').className = 'stat-val' + (totalPnl >= 0 ? '' : ' red');
+  document.getElementById('stat-cycle').textContent = cycles;
+}
+
+// ── Open position ─────────────────────────
+async function openPosition(sym, score, info, cfg) {
+  const price = await fetchPrice(sym);
+  if (!price) return false;
+
+  // Calc qty (simplified, integer or 6dp)
+  const raw = cfg.modal / price;
+  const qty = +raw.toFixed(6);
+  const tp = +(price * (1 + cfg.tp)).toFixed(8);
+  const sl = +(price * (1 - cfg.sl)).toFixed(8);
+
+  await placeOrder('BUY', sym, qty, cfg);
+
+  position = { symbol: sym, entry: price, qty, tp, sl, currentPrice: price };
+  updatePositionUI();
+
+  addLog(`🟢 BELI ${sym} @ $${price.toLocaleString()} qty=${qty}`, 'green');
+  addLog(`   TP: $${tp.toLocaleString()} | SL: $${sl.toLocaleString()} | Score: ${score}/100`, 'green');
+  Object.entries(info).forEach(([k,v]) => addLog(`   ${k}: ${v}`, 'muted'));
+
+  // Monitor
+  monitorInterval = setInterval(async () => {
+    if (!position || !running) { clearInterval(monitorInterval); return; }
+    try {
+      const cur = await fetchPrice(position.symbol);
+      position.currentPrice = cur;
+      updatePositionUI();
+      if (cur >= position.tp) await closePosition('TP', cur, cfg);
+      else if (cur <= position.sl) await closePosition('CUT_LOSS', cur, cfg);
+    } catch(e) { /* retry */ }
+  }, 1500);
+
+  return true;
+}
+
+// ── Close position ────────────────────────
+async function closePosition(reason, exitPrice, cfg) {
+  if (!position) return;
+  clearInterval(monitorInterval);
+
+  const p = position;
+  await placeOrder('SELL', p.symbol, p.qty, cfg);
+
+  const pnl = +((exitPrice - p.entry) * p.qty).toFixed(4);
+  const pct = +((exitPrice - p.entry) / p.entry * 100).toFixed(3);
+
+  cycles++;
+  totalPnl = +(totalPnl + pnl).toFixed(4);
+  if (reason === 'TP') { wins++; addLog(`💰 TAKE PROFIT ${p.symbol} → +$${pnl} (${pct > 0 ? '+' : ''}${pct}%)`, 'green'); }
+  else                 { losses++; addLog(`🛑 STOP LOSS ${p.symbol} → $${pnl} (${pct}%)`, 'red'); }
+
+  position = null;
+  updatePositionUI();
+  updateStats();
+}
+
+// ── Scan loop ─────────────────────────────
+async function runScan() {
+  if (!running || position) return;
+  const cfg = getCfg();
+
+  addLog('🔍 Scanning pair...', 'muted');
+  const results = [];
+
+  for (const sym of cfg.pairs) {
+    try {
+      const klines = await fetchKlines(sym);
+      const { score, info } = calcScore(klines);
+      results.push({ sym, score, info });
+      addLog(`  ${sym.padEnd(12)} score=${score}/100`, score >= cfg.minScore ? 'green' : 'muted');
+    } catch(e) {
+      addLog(`  ${sym} error: ${e.message}`, 'red');
+      results.push({ sym, score: 0, info: {} });
+    }
+  }
+
+  updateScanner(results);
+
+  const best = results.reduce((a,b) => b.score > a.score ? b : a, { sym: null, score: 0, info: {} });
+
+  if (best.sym && best.score >= cfg.minScore) {
+    addLog(`✅ Terbaik: ${best.sym} score=${best.score}/100`, 'green');
+    await openPosition(best.sym, best.score, best.info, cfg);
+  } else {
+    addLog(`⏭  Semua di bawah min score (${cfg.minScore}). Tunggu 5s...`, 'muted');
+  }
+}
+
+// ── Start / Stop ───────────────────────────
+async function startBot() {
+  const cfg = getCfg();
+  if (!cfg.dryRun && (!cfg.apiKey || !cfg.secret)) {
+    addLog('❌ API Key & Secret wajib diisi untuk LIVE!', 'red'); return;
+  }
+  if (cfg.pairs.length === 0) { addLog('❌ Pilih minimal 1 pair!', 'red'); return; }
+
+  running = true;
+  wins = 0; losses = 0; totalPnl = 0; cycles = 0;
+  startTime = Date.now();
+
+  document.getElementById('btn-start').disabled = true;
+  document.getElementById('btn-stop').disabled = false;
+  document.getElementById('dot').className = 'dot green';
+  document.getElementById('status-txt').textContent = 'RUNNING';
+  document.getElementById('log-cursor').style.display = '';
+  // Lock config
+  document.querySelectorAll('#cfg-apikey,#cfg-secret,#cfg-modal,#cfg-minscore,#cfg-tp,#cfg-sl').forEach(e => e.disabled = true);
+  document.getElementById('toggle-dry').style.pointerEvents = 'none';
+
+  updateStats();
+  addLog('─'.repeat(50), 'muted');
+  addLog(`🚀 BOT DIMULAI — ${cfg.dryRun ? 'DRY RUN 🧪' : 'LIVE 💸'}`, 'green');
+  addLog(`   TP:+${(cfg.tp*100).toFixed(1)}%  SL:-${(cfg.sl*100).toFixed(1)}%  Modal:$${cfg.modal}  MinScore:${cfg.minScore}`, 'muted');
+  addLog(`   Pairs: ${cfg.pairs.join(', ')}`, 'muted');
+  addLog('─'.repeat(50), 'muted');
+
+  if (!cfg.dryRun) {
+    try {
+      const bal = await getBalance(cfg);
+      addLog(`💰 Saldo USDT: $${bal.toFixed(2)}`, 'blue');
+      if (bal < cfg.modal) { addLog(`❌ Saldo tidak cukup! Butuh $${cfg.modal}`, 'red'); stopBot(); return; }
+    } catch(e) { addLog(`⚠ Tidak bisa cek saldo: ${e.message}`, 'yellow'); }
+  } else {
+    addLog('🧪 Simulasi aktif — tidak ada order nyata', 'yellow');
+  }
+
+  // Uptime counter
+  uptimeInterval = setInterval(() => {
+    const s = Math.floor((Date.now() - startTime) / 1000);
+    document.getElementById('stat-uptime').textContent = `uptime: ${s}s`;
+  }, 1000);
+
+  // Scan loop — run immediately then every 5s (if no position)
+  await runScan();
+  scanLoop = setInterval(async () => {
+    if (!running) return;
+    if (!position) await runScan();
+  }, 5000);
+}
+
+function stopBot() {
+  running = false;
+  clearInterval(scanLoop);
+  clearInterval(uptimeInterval);
+  clearInterval(monitorInterval);
+
+  document.getElementById('btn-start').disabled = false;
+  document.getElementById('btn-stop').disabled = true;
+  document.getElementById('dot').className = 'dot red';
+  document.getElementById('status-txt').textContent = 'OFFLINE';
+  document.getElementById('log-cursor').style.display = 'none';
+  document.querySelectorAll('#cfg-apikey,#cfg-secret,#cfg-modal,#cfg-minscore,#cfg-tp,#cfg-sl').forEach(e => e.disabled = false);
+  document.getElementById('toggle-dry').style.pointerEvents = '';
+
+  if (position) {
+    addLog(`⚠ Posisi ${position.symbol} masih terbuka! Tutup manual.`, 'yellow');
+    position = null;
+    updatePositionUI();
+  }
+
+  addLog('─'.repeat(50), 'muted');
+  addLog('🛑 BOT DIHENTIKAN', 'red');
+  const total = wins + losses;
+  const wr = total ? Math.round(wins/total*100) : 0;
+  addLog(`📊 Total:${total}  W:${wins}  L:${losses}  WR:${wr}%  PnL:${totalPnl >= 0 ? '+' : ''}$${totalPnl.toFixed(4)}`, 'blue');
+  addLog('─'.repeat(50), 'muted');
+}
+</script>
+</body>
+</html>
